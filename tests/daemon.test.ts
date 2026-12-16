@@ -47,7 +47,12 @@ test("reconecta quando o Hyprland reinicia com outra assinatura e aceita parar",
   // Sem isto, uma falha no meio deixa os servidores abertos e o teste trava em vez de falhar.
   t.after(() => first.close());
   const options = { config: parseConfig(""), runtime, signature: "antiga", minDelayMs: 10 };
-  const stop = await startDaemon({ ...options, store: new ActivityStore(path) });
+  const messages: string[] = [];
+  const stop = await startDaemon({
+    ...options,
+    store: new ActivityStore(path),
+    log: (message) => messages.push(message),
+  });
   try {
     await until(() => apps().includes("zed"));
     first.emit("activewindow>>kitty,x");
@@ -67,6 +72,7 @@ test("reconecta quando o Hyprland reinicia com outra assinatura e aceita parar",
     await send(controlPath(runtime), "stop");
     await sleep(50);
     await assert.rejects(send(controlPath(runtime), "status"));
+    assert.equal(messages.at(-1), "encerrado");
   } finally {
     stop();
     reader.close();

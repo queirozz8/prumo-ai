@@ -97,7 +97,7 @@ export function listen(options: ListenerOptions, handlers: ListenerHandlers): ()
     });
     socket.on("error", () => {}); // o "close" vem em seguida e cuida da reconexão
     socket.on("close", () => {
-      if (connected) handlers.onDisconnect();
+      if (connected && !stopped) handlers.onDisconnect();
       retry();
     });
   };
