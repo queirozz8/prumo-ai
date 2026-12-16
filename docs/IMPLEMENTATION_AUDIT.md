@@ -45,3 +45,8 @@ Comandos usados: `cat /etc/fedora-release`, `uname -r`, `hyprctl version`, `hypr
 - **Fonte do PC:** inferência na RX 580 gera pico de consumo, e essa máquina já desligou por isso. Na Fase 7, começar **somente em CPU** (`num_gpu: 0`).
 - **Memória:** com o swap quase cheio, carregar um modelo pode travar o trabalho. O `ResourceGuard` é obrigatório antes de qualquer chamada.
 - **pnpm:** existe `~/pnpm-workspace.yaml`. Um `pnpm add` em pasta sem workspace próprio atua no projeto da home. Este projeto tem o seu `pnpm-workspace.yaml` para isolar.
+
+## Medição da Fase 1 (16/12/2026)
+
+Coletor ligado por ~30 min: 65 MB de RSS (pico 67 MB), 0,23 s de CPU no total, nenhum subprocesso e nenhum erro.
+Houve **uma só janela em foco** no período, então a troca de janelas ainda não foi exercitada ao vivo (só nos testes).
