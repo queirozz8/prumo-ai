@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { parseConfig } from "../src/config/config.js";
+import { controlPath, send } from "../src/control.js";
+import { startDaemon } from "../src/daemon.js";
+import { ActivityStore } from "../src/storage/db.js";
+
+async function fakeHyprland(runtime: string, signature: string, appClass: string) {
+  const dir = join(runtime, "hypr", signature);
+  mkdirSync(dir, { recursive: true });
+  const clients: Socket[] = [];
+  const events = createServer((socket) => clients.push(socket));
+  const requests = createServer((socket) => {
+    socket.once("data", () => socket.end(JSON.stringify({ address: "0x1", class: appClass })));
+  });
+  await new Promise<void>((done) => events.listen(join(dir, ".socket2.sock"), done));
+  await new Promise<void>((done) => requests.listen(join(dir, ".socket.sock"), done));
+  return {
+    emit: (line: string) => {
+      for (const client of clients) client.write(`${line}\n`);
+    },
+    close: () => {
+      for (const client of clients) client.destroy();
+      events.close();
+      requests.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+async function until(check: () => boolean) {
+  for (let i = 0; i < 200 && !check(); i++) await sleep(10);
+  assert.ok(check(), "condição não atingida");
+}
+
+test("reconecta quando o Hyprland reinicia com outra assinatura e aceita parar", async (t) => {
+  const runtime = mkdtempSync(join(tmpdir(), "focus-"));
+  const path = join(runtime, "activity.db");
+  const reader = new ActivityStore(path);
+  const apps = () => reader.since(0).map((s) => s.appClass);
+  const first = await fakeHyprland(runtime, "antiga", "zed");
+  // Sem isto, uma falha no meio deixa os servidores abertos e o teste trava em vez de falhar.
+  t.after(() => first.close());
+  const options = { config: parseConfig(""), runtime, signature: "antiga", minDelayMs: 10 };
+  const stop = await startDaemon({ ...options, store: new ActivityStore(path) });
+  try {
+    await until(() => apps().includes("zed"));
+    first.emit("activewindow>>kitty,x");
+    first.emit("activewindowv2>>2");
+    await until(() => apps().includes("kitty"));
+
+    await assert.rejects(
+      startDaemon({ ...options, store: new ActivityStore(":memory:") }),
+      /já está rodando/,
+    );
+
+    first.close();
+    const second = await fakeHyprland(runtime, "nova", "firefox");
+    t.after(() => second.close());
+    await until(() => apps().includes("firefox"));
+    assert.equal(await send(controlPath(runtime), "status"), "coletando");
+    await send(controlPath(runtime), "stop");
+    await sleep(50);
+    await assert.rejects(send(controlPath(runtime), "status"));
+  } finally {
+    stop();
+    reader.close();
+    rmSync(runtime, { recursive: true, force: true });
+  }
+});

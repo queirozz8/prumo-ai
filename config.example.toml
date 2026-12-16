@@ -1,0 +1,15 @@
+# Copie para config.toml (nesta pasta) para alterar os padrões.
+
+[general]
+enabled = true
+
+[storage]
+retention_days = 7
+# false = guarda só o nome do aplicativo. true = guarda também o título da janela.
+store_window_titles = false
+
+[privacy]
+# Aplicativos nestas classes aparecem apenas como "(oculto)".
+blocked_app_classes = []
+# Títulos contendo estas palavras nunca são gravados.
+blocked_title_keywords = ["password", "senha", "bank", "banco", "1password", "bitwarden"]

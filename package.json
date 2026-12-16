@@ -1,0 +1,27 @@
+{
+  "name": "focus-supervisor",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "test": "pnpm build && node --disable-warning=ExperimentalWarning --test --test-timeout=15000 \"dist/tests/**/*.test.js\"",
+    "start": "node --disable-warning=ExperimentalWarning dist/src/index.js",
+    "resumo": "node --disable-warning=ExperimentalWarning dist/src/cli.js summary",
+    "status": "node --disable-warning=ExperimentalWarning dist/src/cli.js status",
+    "parar": "node --disable-warning=ExperimentalWarning dist/src/cli.js stop",
+    "apagar-historico": "node --disable-warning=ExperimentalWarning dist/src/cli.js clear"
+  },
+  "dependencies": {
+    "smol-toml": "^1.9.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}
