@@ -44,18 +44,19 @@ percebe quando você escorregou para o lazer e aperta o cerco até você voltar.
 ## Como funciona
 
 ```mermaid
+%%{init: {"flowchart": {"htmlLabels": false, "curve": "basis", "nodeSpacing": 60, "rankSpacing": 80}}}%%
 flowchart TD
-    A[Coletor anota app, site conhecido e música] --> B{Análise a cada 10 min}
-    B -->|jogo, vídeos curtos ou série por 6 min| F[Alerta crítico]
-    B -->|YouTube, Reddit, X ou desconhecido por 6 min| C[Aviso de 5 s na tela]
-    B -->|resto| Z[Nada]
-    C -->|você cancela| R[Regras fixas]
-    C -->|segue| D[Lê a tela uma vez, com OCR]
-    D --> E[IA local classifica: estudo, trabalho ou lazer]
-    E -->|lazer| F
-    E -->|estudo ou trabalho| Z
-    R -->|lazer acima do limite| F
-    R -->|senão| Z
+    A["Coletor anota<br/>app, site e música"] --> B{"Análise<br/>a cada 10 min"}
+    B -->|"jogo, shorts ou série<br/>por 6 min"| F["Alerta crítico"]
+    B -->|"YouTube, Reddit, X<br/>ou desconhecido<br/>por 6 min"| C["Aviso de 5 s<br/>na tela"]
+    B -->|"resto"| Z["Nada"]
+    C -->|"segue"| D["Lê a tela uma vez<br/>com OCR"]
+    C -->|"você cancela"| R["Regras fixas<br/>limite de lazer"]
+    D --> E["IA local classifica:<br/>estudo, trabalho<br/>ou lazer"]
+    E --> V{"É lazer?"}
+    R --> V
+    V -->|"sim"| F
+    V -->|"não"| Z
 ```
 
 O alerta fica na tela até você clicar, toca um alarme e só volta depois de 20 minutos.
@@ -69,11 +70,12 @@ O alerta fica na tela até você clicar, toca um alarme e só volta depois de 20
 Com `[consequences] enabled = true`, um alerta que veio **da IA** abre uma escada. Só a IA vendo foco desfaz.
 
 ```mermaid
+%%{init: {"flowchart": {"htmlLabels": false, "curve": "basis", "nodeSpacing": 60, "rankSpacing": 80}}}%%
 flowchart LR
-    A[IA vê lazer] --> B[Alerta com botão 'Já voltei'<br>e tela em preto e branco]
-    B -->|clicou 'Já voltei' ou passaram<br>recheck_minutes| C{IA lê a tela de novo}
-    C -->|foco| D[Cor volta]
-    C -->|lazer, ou você cancelou a leitura| E[Castigo: tela cheia com contagem<br>e teclado sem efeito]
+    A["IA vê lazer"] --> B["Alerta com botão<br/>Já voltei e tela<br/>em preto e branco"]
+    B -->|"clicou ou passaram<br/>recheck_minutes"| C{"IA lê a tela<br/>de novo"}
+    C -->|"foco"| D["Cor volta"]
+    C -->|"ainda lazer ou<br/>leitura cancelada"| E["Castigo: tela cheia<br/>com contagem e<br/>teclado sem efeito"]
     E --> C
 ```
 
