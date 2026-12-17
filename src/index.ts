@@ -14,6 +14,8 @@ try {
       store: ActivityStore.openDefault(dataDir()),
       runtime: runtimeDir(),
       signature: process.env.HYPRLAND_INSTANCE_SIGNATURE,
+      waylandDisplay: process.env.WAYLAND_DISPLAY,
+      dataDir: dataDir(),
       log,
     });
     log("monitoramento ligado (Ctrl+C para parar)");

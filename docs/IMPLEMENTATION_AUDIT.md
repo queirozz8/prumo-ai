@@ -50,3 +50,19 @@ Comandos usados: `cat /etc/fedora-release`, `uname -r`, `hyprctl version`, `hypr
 
 Coletor ligado por ~30 min: 65 MB de RSS (pico 67 MB), 0,23 s de CPU no total, nenhum subprocesso e nenhum erro.
 Houve **uma só janela em foco** no período, então a troca de janelas ainda não foi exercitada ao vivo (só nos testes).
+
+## Fase 2 (16/12/2026)
+
+- Testado com o `playerctl` real e um player MPRIS de teste em D-Bus isolado: `Playing`, `Paused`, `Stopped`,
+  faixa com "phonk", metadados vazios e encerramento dos processos.
+- **Spotify real: ainda não testado** (estava fechado).
+
+## Fases 3, 4, 6 e 7 (16/12/2026)
+
+- `j/locked` existe no Hyprland instalado; `ext-idle-notify-v1` respondeu no compositor real.
+- `ResourceGuard` medido no PC: liberou em 5 s (6,4 GB livres).
+- Aviso de 5 s exibido no SwayNC; cancelar e pausar testados com servidor de notificações isolado.
+- `notify-send` falha neste sistema (`undefined symbol`); o projeto usa `gdbus`.
+- `tesseract` continua ausente e não há modelo do Ollama.
+- Detalhes por fase em `PHASES.md`.
+

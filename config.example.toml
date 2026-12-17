@@ -1,15 +1,73 @@
 # Copie para config.toml (nesta pasta) para alterar os padrões.
+# Depois de alterar: pnpm parar && pnpm start
 
 [general]
 enabled = true
+interval_seconds = 600          # de quanto em quanto tempo analisa
+pre_capture_warning_seconds = 5 # duração do aviso (mínimo 5)
+
+[idle]
+enabled = true
+idle_after_seconds = 300 # sem teclado/mouse por isso = ocioso
+track_media = true       # continua anotando música quando ocioso ou bloqueado
 
 [storage]
 retention_days = 7
 # false = guarda só o nome do aplicativo. true = guarda também o título da janela.
 store_window_titles = false
+# Sem título completo, guarda só o nome de sites conhecidos (YouTube, GitHub...) nos navegadores.
+store_site_labels = true
+# Título e artista do que está tocando.
+store_media_titles = true
 
 [privacy]
 # Aplicativos nestas classes aparecem apenas como "(oculto)".
 blocked_app_classes = []
 # Títulos contendo estas palavras nunca são gravados.
 blocked_title_keywords = ["password", "senha", "bank", "banco", "1password", "bitwarden"]
+
+[media]
+enabled = true
+# Nomes como aparecem em "pnpm players". Navegadores ficam de fora para não gravar títulos de vídeos.
+players = ["spotify"]
+
+[media.classification]
+# O Spotify não informa gênero nem playlist: liste aqui os artistas e faixas que você considera phonk.
+phonk_keywords = ["phonk"]
+phonk_artists = []
+phonk_tracks = []
+phonk_is_focus_risk = true
+require_non_work_context_for_alert = true # phonk só alerta junto com entretenimento
+
+[alerts]
+enabled = true
+entertainment_minutes = 6 # minutos de entretenimento num intervalo para avisar
+cooldown_minutes = 20     # tempo mínimo entre dois avisos
+
+# Categorias: development, study, documentation, communication, entertainment, music, unknown.
+# A chave é o nome do app (como aparece no resumo) ou do site. Só liste o que quiser mudar.
+[categories]
+# youtube = "study"
+# openbot = "development"
+
+[resource_guard]
+enabled = true
+max_cpu_percent = 50
+cpu_high_duration_seconds = 20
+min_available_memory_mb = 3000
+llm_timeout_seconds = 30
+
+[capture]
+enabled = false # depois de ligar: pnpm autorizar-captura
+study_keywords = ["aula", "curso", "tutorial", "documentação", "documentation", "exercício"]
+skip_title_keywords = ["whatsapp", "gmail", "discord", "telegram"] # não captura com isso à vista
+send_text_to_llm = true # manda um trecho do texto da tela ao modelo local
+
+[analysis]
+rule_based_enabled = true
+# Modelo local, desligado. Exige o Ollama já rodando e um modelo já baixado.
+ollama_enabled = false
+ollama_model = ""
+ollama_url = "http://127.0.0.1:11434" # só endereço deste computador
+ollama_num_gpu = 0                    # 0 = só processador; 99 = placa AMD (Vulkan)
+ollama_gpu_max_watts = 90             # só usa a placa com o limite de energia neste valor

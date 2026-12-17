@@ -1,25 +1,199 @@
 # Focus Supervisor
 
-Monitor local de atividade para Hyprland. **Fase 1:** só mede quanto tempo cada aplicativo ficou em primeiro plano.
-Sem captura de tela, OCR, IA, áudio ou rede.
+Um supervisor de foco **100% local** para Hyprland. Ele acompanha o que está em primeiro plano, e quando
+você passa tempo demais no lazer, manda uma notificação que não dá para ignorar. Quando há dúvida
+("esse YouTube é aula ou gameplay?"), uma IA pequena rodando no seu próprio PC decide.
 
-```sh
-pnpm install
-pnpm build
-pnpm start                  # liga (Ctrl+C para parar)
-pnpm resumo                 # últimos 10 minutos
-pnpm resumo --minutes 60
-pnpm status
-pnpm parar                  # de outro terminal
-pnpm apagar-historico       # com o coletor parado
+> **English:** a local-only focus supervisor for Hyprland (Linux). It tracks the focused app, and when
+> you drift for too long it raises a critical notification. Ambiguous cases (is this YouTube video a
+> lecture or gameplay?) are judged by a small local LLM through Ollama, after an on-screen warning.
+> No cloud, no accounts, no telemetry. UI and docs are in Brazilian Portuguese.
+
+> [!WARNING]
+> Este programa **pode ler a sua tela** (desligado por padrão). Leia [Privacidade](#privacidade-e-segurança)
+> antes de ligar. É um projeto pessoal, testado em uma única máquina: use por sua conta e risco.
+
+## Como funciona
+
+```mermaid
+flowchart TD
+    A[Coletor anota app, site conhecido e música] --> B{Análise a cada 10 min}
+    B -->|jogo, vídeos curtos ou série por 6 min| F[Alerta crítico]
+    B -->|YouTube, Reddit, X ou desconhecido por 6 min| C[Aviso de 5 s na tela]
+    B -->|resto| Z[Nada]
+    C -->|você cancela| R[Regras fixas]
+    C -->|segue| D[Lê a tela uma vez, com OCR]
+    D --> E[IA local classifica: estudo, trabalho ou lazer]
+    E -->|lazer| F
+    E -->|estudo ou trabalho| Z
+    R -->|lazer acima do limite| F
+    R -->|senão| Z
 ```
 
-- Configuração: copie `config.example.toml` para `config.toml`.
-- Dados: `~/.local/share/focus-supervisor/activity.db`, apagados após 7 dias.
-- Verificação: `pnpm lint && pnpm typecheck && pnpm test`.
+O alerta fica na tela até você clicar, toca um alarme e só volta depois de 20 minutos.
 
-## Limitações desta fase
+## Quando a IA não pode decidir
 
-- Ainda não detecta inatividade nem tela bloqueada (Fase 3): tempo parado conta para a janela em foco.
-- Sem títulos, um navegador aparece só pelo nome; não separa YouTube de documentação.
-- A reconexão foi testada com um Hyprland simulado, não reiniciando o seu.
+A IA é um extra. Se qualquer coisa der errado, valem as regras fixas, e o monitor continua funcionando.
+
+| Situação | O que acontece |
+|---|---|
+| IA desligada, sem modelo instalado ou Ollama parado | regras fixas |
+| Resposta demorada (`llm_timeout_seconds`) ou fora do formato | regras fixas |
+| Modelo remoto ou `cloud` configurado | recusado, regras fixas |
+| Processador ocupado ou pouca memória livre | não lê a tela, regras fixas |
+| Captura não autorizada, cancelada ou com "não perturbe" ligado | não lê a tela, regras fixas |
+| WhatsApp, Gmail, Discord, Telegram, banco ou gerenciador de senhas à vista | não lê a tela, regras fixas |
+| Algo com cara de senha ou token no texto lido | texto descartado, regras fixas |
+| GPU ocupada, não AMD ou com limite de energia acima de `ollama_gpu_max_watts` | a IA roda no processador |
+
+Sem a IA, duas palavras de `study_keywords` na tela seguram o alerta.
+
+## Privacidade e segurança
+
+- **Tudo local.** A IA só é chamada em endereço deste computador. Nada é enviado para a internet.
+- **Sem keylogger, área de transferência, microfone ou webcam.**
+- **Tela:** um frame, só quando o veredito depende dele, sempre com aviso antes e permissão do portal do
+  Wayland. A imagem fica na memória e é apagada; o texto lido não é salvo.
+- **IA:** recebe o título da janela em foco e um trecho do texto lido. Só a categoria é gravada.
+- **Navegadores:** o banco guarda o rótulo de sites conhecidos (ex.: "YouTube"), nunca o título da aba.
+- **Música:** título e artista dos players listados em `media.players` são gravados.
+- **Banco:** `~/.local/share/focus-supervisor/activity.db`, **sem criptografia**, apagado após 7 dias.
+  `pnpm apagar-historico` apaga tudo.
+- **Controle:** `pnpm pausar` ou o botão do aviso param o monitoramento na hora.
+
+> [!CAUTION]
+> O bloqueio de janelas sensíveis e o filtro de segredos são listas simples e **podem falhar**. Com algo
+> confidencial na tela, pause o monitor.
+
+> [!IMPORTANT]
+> Rodar IA na placa de vídeo aumenta o consumo. Em fonte fraca isso pode desligar o PC. Por isso o padrão
+> é `ollama_num_gpu = 0` (processador).
+
+Falhas de segurança: veja [SECURITY.md](SECURITY.md).
+
+## Requisitos
+
+- Linux com **Hyprland** e `xdg-desktop-portal-hyprland`
+- **Node.js 22.13+** em `/usr/bin/node` e **pnpm**
+- **SwayNotificationCenter** (`swaync-client`) e `gdbus`
+- `playerctl` (música) e `pw-play` (som do alerta)
+- Para ler a tela: `tesseract` com os idiomas `por` e `eng`, `python3-gobject`, GStreamer com `pipewiresrc`
+- Para a IA: [Ollama](https://ollama.com) e um modelo, por exemplo `qwen3:1.7b`
+
+Testado só em Fedora 43, Hyprland 0.56, i3-9100F e RX 580 8 GB.
+
+## Instalação
+
+```sh
+git clone https://github.com/queirozz8/focus-supervisor.git
+cd focus-supervisor
+pnpm install && pnpm build
+cp config.example.toml config.toml
+pnpm start
+```
+
+Para ligar a leitura da tela e a IA, edite o `config.toml`:
+
+```toml
+[capture]
+enabled = true
+
+[analysis]
+ollama_enabled = true
+ollama_model = "qwen3:1.7b"
+ollama_num_gpu = 0   # 99 usa a placa AMD (Vulkan)
+```
+
+```sh
+ollama pull qwen3:1.7b          # com o servidor no ar; o programa nunca baixa modelos sozinho
+pnpm autorizar-captura          # uma vez: marque "Remember this choice for future requests"
+pnpm testar-alerta              # mostra o alerta, com o som
+```
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `pnpm start` / `pnpm parar` | liga / desliga o coletor |
+| `pnpm pausar` / `pnpm retomar` | pausa na hora / volta |
+| `pnpm status` | está coletando? |
+| `pnpm resumo` | tempo por app (`--minutes 60`) |
+| `pnpm analisar` | o que o alerta diria sobre os últimos 10 minutos |
+| `pnpm relatorio` | o dia de hoje |
+| `pnpm players` | players abertos e quais são acompanhados |
+| `pnpm testar-aviso` | mostra o aviso de 5 s, sem capturar nada |
+| `pnpm testar-captura` | caminho inteiro; mostra só a contagem de palavras |
+| `pnpm apagar-historico` | apaga o banco (com o coletor parado) |
+
+Todas as opções estão comentadas em [`config.example.toml`](config.example.toml).
+
+## Iniciar com o Hyprland
+
+No seu `hyprland.conf`, com o caminho onde você clonou:
+
+```ini
+exec-once = /caminho/para/focus-supervisor/scripts/ollama-local.sh   # só se usar a IA
+exec-once = /caminho/para/focus-supervisor/scripts/iniciar.sh
+```
+
+O log fica em `~/.local/share/focus-supervisor/coletor.log`.
+
+<details>
+<summary>Módulo opcional para a Waybar</summary>
+
+```jsonc
+"custom/focus": {
+  "exec": "cd /caminho/para/focus-supervisor && node --disable-warning=ExperimentalWarning dist/src/cli.js status --json",
+  "return-type": "json",
+  "interval": 10,
+  "signal": 8,
+  "on-click": "cd /caminho/para/focus-supervisor && node --disable-warning=ExperimentalWarning dist/src/cli.js toggle; pkill -RTMIN+8 -x waybar"
+}
+```
+
+</details>
+
+## Desempenho medido
+
+Com `qwen3:1.7b`, que sai da memória depois de cada consulta:
+
+| Onde a IA roda | Tempo por decisão | Consumo |
+|---|---|---|
+| i3-9100F (processador) | 27 a 36 s | CPU acima de 90%, até 1,7 GB de RAM |
+| RX 580 (Vulkan) | cerca de 4 s | pico de 65 W, cerca de 1,4 GB de VRAM |
+
+O coletor usa menos de 1 s de CPU a cada meia hora e cerca de 80 MB de memória.
+
+Em 35 casos de teste inventados, o modelo acertou 34, mas os mesmos casos serviram para escolher o
+prompt. No uso real, espere mais erros.
+
+## Limitações
+
+- Só Hyprland. Sem interface própria.
+- Jogo nativo fora do Steam/gamescope não é reconhecido pela regra.
+- Site fora da lista aparece só como o navegador.
+- A IA julga a janela em foco no momento da análise.
+- Os 5 minutos antes de ficar ocioso ainda contam como uso.
+- Suspensão e reconexão foram testadas só com um Hyprland simulado.
+
+## Projetos parecidos
+
+Se este não servir, vale olhar:
+
+- [ActivityWatch](https://github.com/ActivityWatch/activitywatch): registro de tempo maduro e multiplataforma, sem alertas com IA.
+- [Dayflow](https://github.com/JerryZLiu/Dayflow): transforma a tela numa linha do tempo, para macOS.
+- [arjinexe/focusguard](https://github.com/arjinexe/focusguard): detecção com título, OCR e modelo de visão via Ollama.
+- [Focus-Guard](https://github.com/ricardo55ribeiro/Focus-Guard): você declara um objetivo e a IA local cobra, no Windows.
+
+## Desenvolvimento
+
+```sh
+pnpm lint && pnpm typecheck && pnpm test
+```
+
+Decisões e histórico em [`docs/`](docs/).
+
+## Licença
+
+[MIT](LICENSE)

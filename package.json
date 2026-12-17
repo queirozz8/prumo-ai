@@ -1,6 +1,9 @@
 {
   "name": "focus-supervisor",
   "private": true,
+  "description": "Supervisor de foco local para Hyprland, com IA rodando no próprio PC",
+  "license": "MIT",
+  "packageManager": "pnpm@11.21.0",
   "type": "module",
   "engines": {
     "node": ">=22.13"
@@ -14,7 +17,16 @@
     "resumo": "node --disable-warning=ExperimentalWarning dist/src/cli.js summary",
     "status": "node --disable-warning=ExperimentalWarning dist/src/cli.js status",
     "parar": "node --disable-warning=ExperimentalWarning dist/src/cli.js stop",
-    "apagar-historico": "node --disable-warning=ExperimentalWarning dist/src/cli.js clear"
+    "apagar-historico": "node --disable-warning=ExperimentalWarning dist/src/cli.js clear",
+    "players": "node --disable-warning=ExperimentalWarning dist/src/cli.js players",
+    "pausar": "node --disable-warning=ExperimentalWarning dist/src/cli.js pause",
+    "retomar": "node --disable-warning=ExperimentalWarning dist/src/cli.js resume",
+    "analisar": "node --disable-warning=ExperimentalWarning dist/src/cli.js analyze",
+    "relatorio": "node --disable-warning=ExperimentalWarning dist/src/cli.js report",
+    "autorizar-captura": "node --disable-warning=ExperimentalWarning dist/src/cli.js authorize-capture",
+    "testar-captura": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-capture",
+    "testar-alerta": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-alert",
+    "testar-aviso": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-warning"
   },
   "dependencies": {
     "smol-toml": "^1.9.1"

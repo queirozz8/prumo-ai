@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarize } from "../src/analysis/summary.js";
 import { parseEvent } from "../src/collectors/hyprland/parse.js";
+import { siteLabel } from "../src/collectors/hyprland/sites.js";
 import { HIDDEN, identify, Tracker } from "../src/collectors/hyprland/tracker.js";
 import { ConfigError, parseConfig } from "../src/config/config.js";
 import { ActivityStore } from "../src/storage/db.js";
@@ -137,6 +138,35 @@ test("tempo suspenso não conta como uso", () => {
 test("configuração inválida falha em vez de afrouxar", () => {
   assert.throws(() => parseConfig('[storage]\nstore_window_titles = "false"'), ConfigError);
   assert.throws(() => parseConfig("[storage]\nstore_window_title = true"), ConfigError);
-  assert.throws(() => parseConfig("[capture]\nenabled = true"), ConfigError);
+  assert.throws(() => parseConfig("[capture]\nsave_images = true"), ConfigError);
   assert.throws(() => parseConfig("[storage"), ConfigError);
+});
+
+test("navegador guarda só o rótulo do site, nunca o título", () => {
+  const { clock, store, emit, focus } = setup();
+  focus("1", "helium", "(3) Vídeo secreto - YouTube - Helium");
+  clock.advance(1000);
+  emit("windowtitlev2>>1,Outro vídeo - YouTube - Helium");
+  emit("windowtitlev2>>1,Como usar o YouTube - Stack Overflow - Helium");
+  clock.advance(1000);
+  emit("windowtitlev2>>1,Extrato da conta - Helium");
+  assert.deepEqual(
+    store.since(0).map((s) => s.title),
+    ["YouTube", "Stack Overflow", null],
+  );
+  assert.equal(siteLabel("kitty", "vim - GitHub"), null);
+  assert.equal(siteLabel("helium", "GitHub - dono/repo: descrição - Helium"), "GitHub");
+  assert.equal(siteLabel("firefox", "(2) WhatsApp — Mozilla Firefox"), "WhatsApp");
+});
+
+test("aplicativo bloqueado continua oculto quando o título muda", () => {
+  const { store, emit, focus } = setup(
+    '[storage]\nstore_window_titles = true\n[privacy]\nblocked_app_classes = ["KeePassXC"]',
+  );
+  focus("1", "keepassxc", "cofre");
+  emit("windowtitlev2>>1,conteúdo do cofre");
+  assert.deepEqual(
+    store.since(0).map((s) => [s.appClass, s.title]),
+    [[HIDDEN, null]],
+  );
 });

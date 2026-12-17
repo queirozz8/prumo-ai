@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 export const controlPath = (runtime: string): string => join(runtime, "focus-supervisor.sock");
 
-export function send(path: string, command: "status" | "stop"): Promise<string> {
+export type Command = "status" | "stop" | "pause" | "resume";
+
+export function send(path: string, command: Command): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = createConnection(path);
     let response = "";
