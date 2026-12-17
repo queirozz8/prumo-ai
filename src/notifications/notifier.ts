@@ -69,7 +69,7 @@ export const desktopNotifier: Notifier = {
         ...TARGET,
         "--method",
         "org.freedesktop.Notifications.Notify",
-        quote("Focus Supervisor"),
+        quote("Prumo AI"),
         String(replaces),
         quote(""),
         quote(title),

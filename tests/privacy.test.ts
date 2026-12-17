@@ -13,10 +13,12 @@ function fakeNotifier(overrides: Partial<Notifier> = {}) {
   let handler: (event: NotificationEvent) => void = () => {};
   const shown: string[] = [];
   const closed: number[] = [];
+  const actionIds: string[][] = [];
   const notifier: Notifier = {
     visible: async () => true,
-    show: async ({ title }) => {
+    show: async ({ title, actions }) => {
       shown.push(title);
+      actionIds.push((actions ?? []).map(([id]) => id));
       return 7;
     },
     close: async (id) => {
@@ -28,7 +30,7 @@ function fakeNotifier(overrides: Partial<Notifier> = {}) {
     },
     ...overrides,
   };
-  return { notifier, shown, closed, emit: (event: NotificationEvent) => handler(event) };
+  return { notifier, shown, closed, actionIds, emit: (event: NotificationEvent) => handler(event) };
 }
 
 test("aviso: conta até o fim, fecha a notificação e respeita cancelar e pausar", async () => {
@@ -47,6 +49,17 @@ test("aviso: conta até o fim, fecha a notificação e respeita cancelar e pausa
     const fake = fakeNotifier();
     const result = await warnBeforeCapture(fake.notifier, 3, "x", async () => fake.emit(event));
     assert.equal(result, expected, JSON.stringify(event));
+  }
+});
+
+test("aviso sem permissão de pausar não oferece o botão de pausar", async () => {
+  for (const [allowPause, expected] of [
+    [true, ["cancel", "pause"]],
+    [false, ["cancel"]],
+  ] as const) {
+    const { notifier, actionIds } = fakeNotifier();
+    await warnBeforeCapture(notifier, 2, "x", async () => {}, allowPause);
+    assert.deepEqual(actionIds[0], expected);
   }
 });
 

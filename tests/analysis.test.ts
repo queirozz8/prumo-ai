@@ -219,6 +219,59 @@ test("a LLM decide o caso duvidoso, só com o título em foco, e respeita o Reso
   assert.deepEqual([used?.summary, used?.llmUsed], ["IA: estudo", 1]);
 });
 
+test("veredito de lazer abre a escada com o botão; a conferência separa foco, lazer, fuga e dúvida", async (t) => {
+  const study = await fakeOllama({ category: "estudo" });
+  const leisure = await fakeOllama(ANSWER);
+  t.after(() => {
+    study.close();
+    leisure.close();
+  });
+  const at = (url: string) =>
+    parseConfig(
+      `[analysis]\nollama_enabled = true\nollama_model = "pequeno"\nollama_url = "${url}"`,
+    );
+  const store = new ActivityStore(":memory:");
+  fill(store, [["helium", "YouTube", 10]]);
+  const shown: Array<[string, unknown]> = [];
+  const began: number[] = [];
+  const active = { active: false, begin: async (id: number) => void began.push(id) };
+  const ok = async () => ({ ok: true as const });
+  const read = { text: "um texto", titles: ["YouTube"] };
+  const make = (url: string, screen: () => Promise<unknown>) =>
+    new Analyzer({
+      config: at(url),
+      store,
+      notifier: {
+        ...notifier([]),
+        show: async ({ body, actions }) => shown.push([body, actions]) + 40,
+      },
+      state: () => "active",
+      guard: ok,
+      screen: screen as never,
+      escalation: active,
+    });
+
+  await make(leisure.url, async () => read).run(NOW);
+  assert.deepEqual(shown[0]?.[1], [["back", "Já voltei"]]);
+  assert.deepEqual(began, [41]);
+  active.active = true;
+  await make(leisure.url, async () => read).run(NOW + 30 * MIN);
+  assert.equal(shown.length, 1, "com a escada ativa o ciclo não alerta de novo");
+  assert.equal(store.runsSince(0).at(-1)?.status, "skipped_busy");
+
+  const check = (url: string, screen: () => Promise<unknown>) => make(url, screen).recheck();
+  assert.deepEqual(await check(study.url, async () => read), { result: "focus" });
+  assert.deepEqual(await check(leisure.url, async () => read), { result: "lazer" });
+  assert.deepEqual(await check(leisure.url, async () => ({ skipped: "aviso: cancelled" })), {
+    result: "evaded",
+    reason: "aviso: cancelled",
+  });
+  assert.equal(
+    (await check(leisure.url, async () => ({ skipped: "janela sensível à vista" }))).result,
+    "unknown",
+  );
+});
+
 test("jogo alerta direto, sem ler a tela nem chamar a LLM", async () => {
   const store = new ActivityStore(":memory:");
   fill(store, [["steam_app_730", null, 9]]);

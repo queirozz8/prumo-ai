@@ -9,6 +9,7 @@ export async function warnBeforeCapture(
   seconds: number,
   body: string,
   wait: (ms: number) => Promise<unknown> = sleep,
+  allowPause = true,
 ): Promise<WarningResult> {
   let id = 0;
   let result: WarningResult = "proceed";
@@ -33,10 +34,12 @@ export async function warnBeforeCapture(
       id = await notifier.show({
         title: `Captura de tela em ${left} s`,
         body,
-        actions: [
-          ["cancel", "Cancelar esta captura"],
-          ["pause", "Pausar monitoramento"],
-        ],
+        actions: allowPause
+          ? [
+              ["cancel", "Cancelar esta captura"],
+              ["pause", "Pausar monitoramento"],
+            ]
+          : [["cancel", "Cancelar esta captura"]],
         replaces: id,
         timeoutMs: (left + 2) * 1000,
       });

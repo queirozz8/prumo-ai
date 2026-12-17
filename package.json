@@ -1,5 +1,5 @@
 {
-  "name": "focus-supervisor",
+  "name": "prumo-ai",
   "private": true,
   "description": "Supervisor de foco local para Hyprland, com IA rodando no próprio PC",
   "license": "MIT",
@@ -26,6 +26,8 @@
     "autorizar-captura": "node --disable-warning=ExperimentalWarning dist/src/cli.js authorize-capture",
     "testar-captura": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-capture",
     "testar-alerta": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-alert",
+    "testar-cor": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-grayscale",
+    "testar-castigo": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-penalty",
     "testar-aviso": "node --disable-warning=ExperimentalWarning dist/src/cli.js test-warning"
   },
   "dependencies": {

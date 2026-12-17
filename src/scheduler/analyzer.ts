@@ -1,6 +1,7 @@
 import { type Assessment, assess, distractionAlert, topSubjects } from "../analysis/assess.js";
 import { looksLikeStudy, type ScreenReader } from "../capture/screen.js";
 import type { Config } from "../config/config.js";
+import type { Check, Escalation } from "../consequences/escalation.js";
 import { askOllama, type SupervisorAssessment } from "../llm/ollama.js";
 import type { Notifier } from "../notifications/notifier.js";
 import { checkResources, type GuardResult } from "../resource-guard/guard.js";
@@ -16,6 +17,8 @@ export interface AnalyzerOptions {
   guard?: () => Promise<GuardResult>;
   // Só existe com capture.enabled.
   screen?: ScreenReader;
+  // Só existe com consequences.enabled.
+  escalation?: Pick<Escalation, "active" | "begin">;
 }
 
 const SKIPPED: Record<Exclude<SessionState, "active">, RunStatus> = {
@@ -67,6 +70,16 @@ export class Analyzer {
       });
       return;
     }
+    if (this.options.escalation?.active) {
+      // Com a tela em preto e branco, quem confere é a escada, não este ciclo.
+      store.addRun({
+        startedAt: now,
+        endedAt: now,
+        status: "skipped_busy",
+        reason: "consequência em andamento",
+      });
+      return;
+    }
     const windowMs = config.general.intervalSeconds * 1000;
     const from = now - windowMs;
     const assessment = assess(store.since(from), store.mediaSince(from), now, windowMs, config);
@@ -110,13 +123,17 @@ export class Analyzer {
         : assessment.alert;
       try {
         if (alert) {
+          const { escalation } = this.options;
           this.lastAlertId = await notifier.show({
             ...alert,
+            // O botão só vale quando a IA decidiu: é ela que confere de novo.
+            actions: verdict && escalation ? [["back", "Já voltei"]] : undefined,
             critical: true,
             replaces: this.lastAlertId,
           });
           this.lastAlert = now;
           alerted = true;
+          if (verdict && escalation) await escalation.begin(this.lastAlertId);
         }
       } catch {
         log("não consegui mostrar o alerta");
@@ -135,6 +152,51 @@ export class Analyzer {
       alerted,
     });
     log(`análise feita${alerted ? " (com alerta)" : ""}`);
+  }
+
+  // A conferência da escada: lê a tela de novo (com o aviso de 5 s) e a IA diz se voltou ao foco.
+  async recheck(): Promise<Check> {
+    if (this.running) return { result: "unknown", reason: "uma análise já está em andamento" };
+    this.running = true;
+    try {
+      return await this.verify();
+    } catch (error) {
+      return { result: "unknown", reason: (error as Error).message };
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async verify(): Promise<Check> {
+    const { config, store, state, screen } = this.options;
+    const unknown = (reason: string): Check => ({ result: "unknown", reason });
+    if (state() !== "active") return unknown("o PC está parado, ocioso ou bloqueado");
+    if (!screen || !this.modelEnabled() || !config.capture.sendTextToLlm) {
+      return unknown("a leitura de tela ou a IA estão desligadas");
+    }
+    const { guard = () => checkResources(config.resourceGuard) } = this.options;
+    const resources = await guard();
+    if (!resources.ok) return unknown(`o PC está ocupado (${resources.reason})`);
+    const read = await screen();
+    if (!("text" in read)) {
+      return {
+        result: /cancelled/.test(read.skipped) ? "evaded" : "unknown",
+        reason: read.skipped,
+      };
+    }
+    if (state() !== "active") return unknown("o PC ficou ocioso durante a leitura");
+    const now = Date.now();
+    const windowMs = config.general.intervalSeconds * 1000;
+    const assessment = assess(
+      store.since(now - windowMs),
+      store.mediaSince(now - windowMs),
+      now,
+      windowMs,
+      config,
+    );
+    const answer = await this.llm(assessment, read.text, read.titles);
+    if (!answer.verdict) return unknown(answer.reason ?? "a IA não respondeu");
+    return { result: answer.verdict.category === "lazer" ? "lazer" : "focus" };
   }
 
   private modelEnabled(): boolean {

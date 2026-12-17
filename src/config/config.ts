@@ -5,7 +5,12 @@ import { parse } from "smol-toml";
 import { CATEGORIES, type Category, DEFAULT_CATEGORIES } from "../analysis/categories.js";
 
 export interface Config {
-  general: { enabled: boolean; intervalSeconds: number; preCaptureWarningSeconds: number };
+  general: {
+    enabled: boolean;
+    intervalSeconds: number;
+    preCaptureWarningSeconds: number;
+    allowPause: boolean;
+  };
   idle: { enabled: boolean; idleAfterSeconds: number; trackMedia: boolean };
   resourceGuard: {
     enabled: boolean;
@@ -23,6 +28,7 @@ export interface Config {
     ollamaGpuMaxWatts: number;
   };
   alerts: { enabled: boolean; entertainmentMinutes: number; cooldownMinutes: number };
+  consequences: { enabled: boolean; recheckMinutes: number; penaltySeconds: number[] };
   capture: {
     enabled: boolean;
     studyKeywords: string[];
@@ -53,7 +59,7 @@ export interface Config {
 export class ConfigError extends Error {}
 
 const DEFAULTS: Config = {
-  general: { enabled: true, intervalSeconds: 600, preCaptureWarningSeconds: 5 },
+  general: { enabled: true, intervalSeconds: 600, preCaptureWarningSeconds: 5, allowPause: true },
   idle: { enabled: true, idleAfterSeconds: 300, trackMedia: true },
   resourceGuard: {
     enabled: true,
@@ -71,6 +77,7 @@ const DEFAULTS: Config = {
     ollamaGpuMaxWatts: 90,
   },
   alerts: { enabled: true, entertainmentMinutes: 6, cooldownMinutes: 20 },
+  consequences: { enabled: false, recheckMinutes: 5, penaltySeconds: [120, 300, 600] },
   capture: {
     enabled: false,
     studyKeywords: ["aula", "curso", "tutorial", "documentação", "documentation", "exercício"],
@@ -113,6 +120,8 @@ const between =
 // Só o próprio computador: nada do histórico pode sair para a rede.
 const isLoopback: Check = (v) =>
   typeof v === "string" && /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?\/?$/.test(v);
+const isSeconds: Check = (v) =>
+  Array.isArray(v) && v.length <= 5 && v.every((item) => between(10, 3600)(item));
 const isString: Check = (v) => typeof v === "string";
 const isStrings: Check = (v) =>
   Array.isArray(v) && v.every((item) => typeof item === "string" && item.trim() !== "");
@@ -127,6 +136,7 @@ const SCHEMA: Record<string, Record<string, [keyof never, Check, string]>> = {
       between(5, 60),
       "um inteiro de 5 a 60",
     ],
+    allow_pause: ["allowPause", isBool, "true ou false"],
   },
   idle: {
     enabled: ["enabled", isBool, "true ou false"],
@@ -152,6 +162,15 @@ const SCHEMA: Record<string, Record<string, [keyof never, Check, string]>> = {
     enabled: ["enabled", isBool, "true ou false"],
     entertainment_minutes: ["entertainmentMinutes", between(1, 60), "um inteiro de 1 a 60"],
     cooldown_minutes: ["cooldownMinutes", between(0, 1440), "um inteiro de 0 a 1440"],
+  },
+  consequences: {
+    enabled: ["enabled", isBool, "true ou false"],
+    recheck_minutes: ["recheckMinutes", between(1, 60), "um inteiro de 1 a 60"],
+    penalty_seconds: [
+      "penaltySeconds",
+      isSeconds,
+      "até 5 inteiros de 10 a 3600 (lista vazia = só preto e branco)",
+    ],
   },
   capture: {
     enabled: ["enabled", isBool, "true ou false"],

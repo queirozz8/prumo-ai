@@ -95,6 +95,29 @@ test("reconecta quando o Hyprland reinicia com outra assinatura e aceita parar",
   }
 });
 
+test("com allow_pause = false, pausar, retomar e parar são recusados", async (t) => {
+  const runtime = mkdtempSync(join(tmpdir(), "focus-"));
+  const hyprland = await fakeHyprland(runtime, "a", "zed");
+  const stop = await startDaemon({
+    config: parseConfig(
+      "[media]\nenabled = false\n[idle]\nenabled = false\n[general]\nallow_pause = false",
+    ),
+    runtime,
+    signature: "a",
+    store: new ActivityStore(join(runtime, "activity.db")),
+  });
+  t.after(() => {
+    stop();
+    hyprland.close();
+    rmSync(runtime, { recursive: true, force: true });
+  });
+  const socket = controlPath(runtime);
+  for (const command of ["pause", "resume", "stop"] as const) {
+    assert.match(await send(socket, command), /^recusado/);
+  }
+  assert.match(await send(socket, "status"), /coletando/);
+});
+
 test("tela bloqueada e pausa param a contagem", async (t) => {
   const runtime = mkdtempSync(join(tmpdir(), "focus-"));
   const path = join(runtime, "activity.db");

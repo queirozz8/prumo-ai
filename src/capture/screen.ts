@@ -87,7 +87,7 @@ export function createScreenReader(options: ScreenOptions): ScreenReader {
   const body =
     ollamaEnabled && ollamaModel && config.capture.sendTextToLlm
       ? "Vou ler a tela uma vez, e a IA deste PC (LLM) pode ver o texto. A imagem não é salva."
-      : "O Focus Supervisor vai ler a tela uma vez. A imagem não é salva.";
+      : "O Prumo AI vai ler a tela uma vez. A imagem não é salva.";
 
   return async () => {
     try {
@@ -99,6 +99,7 @@ export function createScreenReader(options: ScreenOptions): ScreenReader {
         config.general.preCaptureWarningSeconds,
         body,
         wait,
+        config.general.allowPause,
       );
       if (warning === "paused") pause();
       if (warning !== "proceed") return { skipped: `aviso: ${warning}` };

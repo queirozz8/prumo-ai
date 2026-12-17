@@ -6,13 +6,14 @@ import { formatSummary, summarize } from "./analysis/summary.js";
 import { grabFrame, tokenPath } from "./capture/frame.js";
 import { createScreenReader } from "./capture/screen.js";
 import { dataDir, loadConfig, runtimeDir } from "./config/config.js";
+import { systemEffects } from "./consequences/effects.js";
 import { type Command, controlPath, send } from "./control.js";
 import { desktopNotifier } from "./notifications/notifier.js";
 import { warnBeforeCapture } from "./privacy/capture-warning.js";
 import { ActivityStore } from "./storage/db.js";
 
 const USAGE =
-  "Uso: cli.js summary [--minutes 10] | analyze [--minutes 10] | report | status [--json] | pause | resume | toggle | stop | clear | players | test-warning | test-alert | authorize-capture | test-capture";
+  "Uso: cli.js summary [--minutes 10] | analyze [--minutes 10] | report | status [--json] | pause | resume | toggle | stop | clear | players | test-warning | test-alert | test-grayscale | test-penalty | authorize-capture | test-capture";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -75,7 +76,7 @@ if (command === "summary" || command === "analyze") {
   console.log(
     JSON.stringify({
       text: state === "parado" ? "FS ○" : state === "pausado" ? "FS ⏸" : "FS ●",
-      tooltip: `Focus Supervisor: ${state}`,
+      tooltip: `Prumo AI: ${state}`,
       class: state.split(" ")[0],
     }),
   );
@@ -118,13 +119,28 @@ if (command === "summary" || command === "analyze") {
   const alert = distractionAlert(600_000, ["isto é um teste, ninguém te pegou"]);
   await desktopNotifier.show({ ...alert, critical: true });
   console.log("Alerta de teste enviado. Clique nele para fechar.");
+} else if (command === "test-grayscale" || command === "test-penalty") {
+  const effects = systemEffects(process.env.HYPRLAND_INSTANCE_SIGNATURE);
+  if (command === "test-grayscale") {
+    await effects.grayscale(true);
+    console.log("Tela em preto e branco por 3 segundos.");
+    await new Promise((done) => setTimeout(done, 3000));
+    await effects.grayscale(false);
+    console.log("Cor de volta.");
+  } else {
+    console.log("Castigo de 10 segundos em 3 segundos: tela cheia e teclado sem efeito.");
+    await new Promise((done) => setTimeout(done, 3000));
+    await effects.penalty(10);
+  }
 } else if (command === "test-warning") {
   // Só o aviso, sem captura.
   const { general } = loadConfig();
   const result = await warnBeforeCapture(
     desktopNotifier,
     general.preCaptureWarningSeconds,
-    "Teste do Focus Supervisor: nenhuma captura será feita.",
+    "Teste do Prumo AI: nenhuma captura será feita.",
+    undefined,
+    general.allowPause,
   );
   if (result === "paused") await ask("pause");
   const names = {
@@ -140,7 +156,7 @@ if (command === "summary" || command === "analyze") {
     () => false,
   );
   if (running) {
-    console.error("Pare o monitoramento antes (pnpm parar).");
+    console.error("Encerre o coletor antes de apagar o histórico.");
     process.exit(1);
   }
   const store = ActivityStore.openDefault(dataDir());

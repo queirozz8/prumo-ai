@@ -47,7 +47,7 @@ export async function serve(path: string, handle: (command: string) => string): 
       () => true,
       () => false,
     );
-    if (alive) throw new Error("O Focus Supervisor já está rodando");
+    if (alive) throw new Error("O Prumo AI já está rodando");
     unlinkSync(path); // sobra de um processo que morreu
     await start();
   }

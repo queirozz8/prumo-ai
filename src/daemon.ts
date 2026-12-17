@@ -5,6 +5,8 @@ import { listen, request } from "./collectors/hyprland/socket.js";
 import { Tracker } from "./collectors/hyprland/tracker.js";
 import { startMedia } from "./collectors/media/collector.js";
 import type { Config } from "./config/config.js";
+import { type Effects, systemEffects } from "./consequences/effects.js";
+import { Escalation } from "./consequences/escalation.js";
 import { controlPath, serve } from "./control.js";
 import { desktopNotifier, type Notifier } from "./notifications/notifier.js";
 import { Analyzer } from "./scheduler/analyzer.js";
@@ -28,6 +30,7 @@ export interface DaemonOptions {
   lockPollMs?: number;
   playerctl?: string;
   notifier?: Notifier;
+  effects?: Effects;
   // Pasta do token de captura; sem ela não há captura.
   dataDir?: string;
 }
@@ -65,6 +68,31 @@ export async function startDaemon(options: DaemonOptions): Promise<() => void> {
     // Voltando à atividade, o ciclo recomeça do zero: nada atrasado é reposto.
     if (state === "active") schedule();
   });
+  const effects = options.effects ?? systemEffects(signature);
+  const escalation = config.consequences.enabled
+    ? new Escalation({
+        effects,
+        notifier,
+        recheck: () => analyzer.recheck(),
+        recheckMs: config.consequences.recheckMinutes * 60_000,
+        penaltySeconds: config.consequences.penaltySeconds,
+        log,
+      })
+    : undefined;
+  let stopActions = () => {};
+  if (escalation) {
+    // Sobra de uma queda do coletor: nunca deixar a tela presa em preto e branco.
+    effects.release().catch(() => {});
+    notifier
+      .listen((event) => {
+        if ("action" in event) escalation.onAction(event.id, event.action);
+      })
+      .then((off) => {
+        stopActions = off;
+        if (stopped) off();
+      })
+      .catch(() => log("não consegui ouvir o botão Já voltei"));
+  }
   const analyzer = new Analyzer({
     screen:
       config.capture.enabled && options.dataDir
@@ -81,6 +109,7 @@ export async function startDaemon(options: DaemonOptions): Promise<() => void> {
     config,
     store,
     notifier,
+    escalation,
     // Depois de parar, um ciclo ainda em andamento não grava nem notifica.
     state: () => (stopped ? "paused_by_user" : session.state),
     log,
@@ -99,6 +128,8 @@ export async function startDaemon(options: DaemonOptions): Promise<() => void> {
     stopIdle();
     media?.stop();
     stopListening();
+    stopActions();
+    void escalation?.stop();
     tracker.end();
     session.end();
     server.close();
@@ -113,6 +144,9 @@ export async function startDaemon(options: DaemonOptions): Promise<() => void> {
   };
 
   const server = await serve(controlPath(runtime), (command) => {
+    if (!config.general.allowPause && ["stop", "pause", "resume"].includes(command)) {
+      return "recusado: pausar e parar estão desativados neste PC";
+    }
     if (command === "stop") {
       setImmediate(stopOnce);
       return "parando";

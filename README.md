@@ -1,17 +1,45 @@
-# Focus Supervisor
+<div align="center">
 
-Um supervisor de foco **100% local** para Hyprland. Ele acompanha o que está em primeiro plano, e quando
-você passa tempo demais no lazer, manda uma notificação que não dá para ignorar. Quando há dúvida
-("esse YouTube é aula ou gameplay?"), uma IA pequena rodando no seu próprio PC decide.
+# Prumo AI
 
-> **English:** a local-only focus supervisor for Hyprland (Linux). It tracks the focused app, and when
-> you drift for too long it raises a critical notification. Ambiguous cases (is this YouTube video a
-> lecture or gameplay?) are judged by a small local LLM through Ollama, after an on-screen warning.
-> No cloud, no accounts, no telemetry. UI and docs are in Brazilian Portuguese.
+**Te põe de volta no prumo.**
+
+Um supervisor de foco **100% local** para Hyprland. Uma IA pequena, rodando no seu próprio PC,
+percebe quando você escorregou para o lazer e aperta o cerco até você voltar.
+
+[![CI](https://github.com/queirozz8/prumo-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/queirozz8/prumo-ai/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licença-MIT-green.svg)](LICENSE)
+![Node 22.13+](https://img.shields.io/badge/node-22.13%2B-339933?logo=node.js&logoColor=white)
+![Hyprland](https://img.shields.io/badge/Hyprland-Wayland-58E1FF)
+![Sem nuvem](https://img.shields.io/badge/nuvem-nenhuma-blue)
+
+</div>
+
+> **English:** Prumo AI is a local-only focus supervisor for Hyprland (Linux). It tracks the focused app;
+> when you drift into leisure it raises a critical alert, and a small local LLM (Ollama) judges ambiguous
+> cases such as "is this YouTube video a lecture or gameplay?" after an on-screen warning. Optional
+> consequences escalate from grayscale to a timed keyboard lockout. No cloud, no accounts, no telemetry.
+> UI and docs are in Brazilian Portuguese. *Prumo* is Portuguese for plumb line: what keeps you straight.
 
 > [!WARNING]
 > Este programa **pode ler a sua tela** (desligado por padrão). Leia [Privacidade](#privacidade-e-segurança)
 > antes de ligar. É um projeto pessoal, testado em uma única máquina: use por sua conta e risco.
+
+## O que ele faz
+
+- **Percebe o desvio:** acompanha o app em foco, sites conhecidos e música, sem registrar teclas nem títulos de abas.
+- **Decide com IA local:** na dúvida (YouTube, Reddit, X, algo desconhecido), lê a tela **uma vez**, depois de um aviso de 5 s, e um modelo pequeno do Ollama responde só `estudo`, `trabalho` ou `lazer`.
+- **Cobra de verdade:** alerta crítico que não some sozinho e, se você ligar, uma escada de consequências: tela em preto e branco, botão "Já voltei" que a IA confere, e castigo cronometrado.
+- **Não depende da IA:** sem modelo, sem Ollama ou com o PC ocupado, valem regras fixas.
+- **Cabe numa máquina modesta:** pensado para um i3 com RX 580, com o modelo saindo da memória depois de cada consulta.
+
+```text
+ 10:42  YouTube por 6 min
+        └─ aviso: "vou ler a tela em 5 s" ──► IA local: lazer
+ 10:42  ALERTA CRÍTICO + tela em preto e branco   [ Já voltei ]
+ 10:47  IA lê de novo: ainda lazer ──► castigo de 2 min (tela cheia, teclado sem efeito)
+ 10:52  você clica "Já voltei", a IA vê foco ──► a cor volta
+```
 
 ## Como funciona
 
@@ -31,6 +59,32 @@ flowchart TD
 ```
 
 O alerta fica na tela até você clicar, toca um alarme e só volta depois de 20 minutos.
+
+## Consequências (opcional, experimental)
+
+> [!NOTE]
+> A escada está coberta por testes com um Hyprland simulado, mas o castigo ainda não foi exercitado
+> em uso real por muito tempo. Teste com `pnpm testar-castigo` antes de depender dela.
+
+Com `[consequences] enabled = true`, um alerta que veio **da IA** abre uma escada. Só a IA vendo foco desfaz.
+
+```mermaid
+flowchart LR
+    A[IA vê lazer] --> B[Alerta com botão 'Já voltei'<br>e tela em preto e branco]
+    B -->|clicou 'Já voltei' ou passaram<br>recheck_minutes| C{IA lê a tela de novo}
+    C -->|foco| D[Cor volta]
+    C -->|lazer, ou você cancelou a leitura| E[Castigo: tela cheia com contagem<br>e teclado sem efeito]
+    E --> C
+```
+
+- O filtro só muda uma opção em memória do Hyprland (`decoration:screen_shader`); nenhum arquivo seu é editado.
+- O castigo abre uma janela em tela cheia com contagem regressiva e coloca o Hyprland num modo (submap) em que
+  nenhuma tecla faz nada. Dura `penalty_seconds` (padrão 2, 5 e 10 minutos, repetindo o último a cada reincidência).
+  Um processo separado devolve o teclado no prazo, mesmo que o coletor caia. `penalty_seconds = []` deixa só o preto e branco.
+- Cancelar a leitura da tela no aviso de 5 s conta como fuga. Se a IA não conseguir conferir 3 vezes seguidas
+  (PC ocupado, janela sensível), a escada libera a tela para você não ficar preso.
+- O coletor sempre devolve a cor ao ligar e ao desligar. Teste com `pnpm testar-cor` e `pnpm testar-castigo`.
+- Nenhuma consequência mexe em rede, arquivos ou outros programas.
 
 ## Quando a IA não pode decidir
 
@@ -60,11 +114,13 @@ Sem a IA, duas palavras de `study_keywords` na tela seguram o alerta.
 - **Música:** título e artista dos players listados em `media.players` são gravados.
 - **Banco:** `~/.local/share/focus-supervisor/activity.db`, **sem criptografia**, apagado após 7 dias.
   `pnpm apagar-historico` apaga tudo.
-- **Controle:** `pnpm pausar` ou o botão do aviso param o monitoramento na hora.
+- **Controle:** `pnpm pausar` ou o botão do aviso param o monitoramento na hora. Para uso como compromisso
+  de foco, `allow_pause = false` em `[general]` tira o botão e faz o programa recusar pausar e parar (é um
+  freio de hábito, não um cadeado: quem manda no computador ainda pode encerrar o processo).
 
 > [!CAUTION]
 > O bloqueio de janelas sensíveis e o filtro de segredos são listas simples e **podem falhar**. Com algo
-> confidencial na tela, pause o monitor.
+> confidencial na tela, cancele a captura no aviso de 5 s ou pause o monitor.
 
 > [!IMPORTANT]
 > Rodar IA na placa de vídeo aumenta o consumo. Em fonte fraca isso pode desligar o PC. Por isso o padrão
@@ -86,8 +142,8 @@ Testado só em Fedora 43, Hyprland 0.56, i3-9100F e RX 580 8 GB.
 ## Instalação
 
 ```sh
-git clone https://github.com/queirozz8/focus-supervisor.git
-cd focus-supervisor
+git clone https://github.com/queirozz8/prumo-ai.git
+cd prumo-ai
 pnpm install && pnpm build
 cp config.example.toml config.toml
 pnpm start
@@ -123,6 +179,7 @@ pnpm testar-alerta              # mostra o alerta, com o som
 | `pnpm relatorio` | o dia de hoje |
 | `pnpm players` | players abertos e quais são acompanhados |
 | `pnpm testar-aviso` | mostra o aviso de 5 s, sem capturar nada |
+| `pnpm testar-cor` / `pnpm testar-castigo` | tela em preto e branco por 3 s / castigo de 10 s (teclado sem efeito) |
 | `pnpm testar-captura` | caminho inteiro; mostra só a contagem de palavras |
 | `pnpm apagar-historico` | apaga o banco (com o coletor parado) |
 
@@ -133,8 +190,8 @@ Todas as opções estão comentadas em [`config.example.toml`](config.example.to
 No seu `hyprland.conf`, com o caminho onde você clonou:
 
 ```ini
-exec-once = /caminho/para/focus-supervisor/scripts/ollama-local.sh   # só se usar a IA
-exec-once = /caminho/para/focus-supervisor/scripts/iniciar.sh
+exec-once = /caminho/para/prumo-ai/scripts/ollama-local.sh   # só se usar a IA
+exec-once = /caminho/para/prumo-ai/scripts/iniciar.sh
 ```
 
 O log fica em `~/.local/share/focus-supervisor/coletor.log`.
@@ -144,11 +201,10 @@ O log fica em `~/.local/share/focus-supervisor/coletor.log`.
 
 ```jsonc
 "custom/focus": {
-  "exec": "cd /caminho/para/focus-supervisor && node --disable-warning=ExperimentalWarning dist/src/cli.js status --json",
+  "exec": "cd /caminho/para/prumo-ai && node --disable-warning=ExperimentalWarning dist/src/cli.js status --json",
   "return-type": "json",
   "interval": 10,
-  "signal": 8,
-  "on-click": "cd /caminho/para/focus-supervisor && node --disable-warning=ExperimentalWarning dist/src/cli.js toggle; pkill -RTMIN+8 -x waybar"
+  "signal": 8
 }
 ```
 
@@ -183,7 +239,7 @@ Se este não servir, vale olhar:
 
 - [ActivityWatch](https://github.com/ActivityWatch/activitywatch): registro de tempo maduro e multiplataforma, sem alertas com IA.
 - [Dayflow](https://github.com/JerryZLiu/Dayflow): transforma a tela numa linha do tempo, para macOS.
-- [arjinexe/focusguard](https://github.com/arjinexe/focusguard): detecção com título, OCR e modelo de visão via Ollama.
+- [arjinexe/focusguard](https://github.com/arjinexe/focusguard): detecção com título, OCR e modelo de visão via Ollama, mas só em X11 (usa `xdotool`), então não roda no Hyprland.
 - [Focus-Guard](https://github.com/ricardo55ribeiro/Focus-Guard): você declara um objetivo e a IA local cobra, no Windows.
 
 ## Desenvolvimento

@@ -5,6 +5,18 @@
 enabled = true
 interval_seconds = 600          # de quanto em quanto tempo analisa
 pre_capture_warning_seconds = 5 # duração do aviso (mínimo 5)
+# false = sem pausar nem parar pelo programa: tira o botão do aviso e recusa pausar/parar. É um
+# compromisso seu, não um cadeado: quem manda no computador ainda pode encerrar o processo.
+allow_pause = true
+
+[consequences]
+# Escalada quando a IA vê lazer: 1) a tela fica em preto e branco; 2) a IA confere de novo (pelo
+# botão "Já voltei" ou a cada recheck_minutes) e, se ainda vê lazer ou você cancelou a leitura,
+# aplica um castigo: tela cheia com contagem e teclado sem efeito. Só a IA vendo foco devolve a cor.
+# Exige capture.enabled e a IA ligadas.
+enabled = false
+recheck_minutes = 5
+penalty_seconds = [120, 300, 600] # 1º, 2º, 3º castigo (repete o último). [] = só preto e branco
 
 [idle]
 enabled = true
